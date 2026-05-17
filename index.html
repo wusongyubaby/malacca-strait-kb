@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>马六甲海峡国际共管监测知识库</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f5f7; color: #1a1a1a; font-size: 13px; line-height: 1.6; }
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* Sidebar */
+  .sidebar { width: 220px; min-width: 220px; background: #fff; border-right: 0.5px solid rgba(0,0,0,0.12); display: flex; flex-direction: column; overflow-y: auto; }
+  .sidebar-header { padding: 20px 16px 12px; border-bottom: 0.5px solid rgba(0,0,0,0.08); }
+  .sidebar-title { font-size: 13px; font-weight: 500; color: #1a1a1a; line-height: 1.4; }
+  .sidebar-sub { font-size: 11px; color: #888; margin-top: 2px; }
+  .nav-section { padding: 12px 8px 4px; }
+  .nav-label { font-size: 11px; color: #aaa; font-weight: 500; letter-spacing: 0.5px; padding: 0 8px 4px; text-transform: uppercase; }
+  .nav-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; transition: background 0.15s; color: #444; font-size: 13px; }
+  .nav-item:hover { background: #f0f2f5; }
+  .nav-item.active { background: #e8f0fe; color: #1a56db; font-weight: 500; }
+  .nav-icon { width: 16px; height: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+
+  /* Main content */
+  .main { flex: 1; overflow-y: auto; padding: 24px 28px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Page header */
+  .page-header { margin-bottom: 20px; }
+  .page-title { font-size: 18px; font-weight: 500; color: #1a1a1a; }
+  .page-desc { font-size: 13px; color: #666; margin-top: 4px; }
+
+  /* Stat cards grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 14px 16px; }
+  .stat-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .stat-value { font-size: 22px; font-weight: 500; color: #1a1a1a; }
+  .stat-change { font-size: 11px; margin-top: 2px; }
+  .up { color: #d85a30; } .down { color: #1d9e75; } .neutral { color: #888; }
+
+  /* Cards */
+  .card { background: #fff; border: 0.5px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 500; color: #1a1a1a; margin-bottom: 12px; }
+  .card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { font-weight: 500; font-size: 11px; color: #888; text-align: left; padding: 6px 8px; border-bottom: 0.5px solid rgba(0,0,0,0.1); }
+  td { padding: 8px 8px; border-bottom: 0.5px solid rgba(0,0,0,0.06); color: #333; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f9fafb; }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-red { background: #FCEBEB; color: #A32D2D; }
+  .badge-amber { background: #FAEEDA; color: #854F0B; }
+  .badge-green { background: #EAF3DE; color: #3B6D11; }
+  .badge-blue { background: #E6F1FB; color: #185FA5; }
+  .badge-gray { background: #F1EFE8; color: #5F5E5A; }
+
+  /* Timeline */
+  .timeline { padding-left: 0; }
+  .tl-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+  .tl-item:last-child { border-bottom: none; }
+  .tl-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .tl-dot-red { background: #E24B4A; }
+  .tl-dot-amber { background: #EF9F27; }
+  .tl-dot-blue { background: #378ADD; }
+  .tl-dot-green { background: #639922; }
+  .tl-content { flex: 1; }
+  .tl-date { font-size: 11px; color: #aaa; }
+  .tl-title { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+  .tl-text { font-size: 12px; color: #666; margin-top: 2px; }
+
+  /* Charts */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* Mechanism tree */
+  .mech-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .mech-item { border: 0.5px solid rgba(0,0,0,0.1); border-radius: 8px; padding: 12px 14px; background: #fafafa; }
+  .mech-name { font-size: 13px; font-weight: 500; color: #1a1a1a; margin-bottom: 4px; }
+  .mech-desc { font-size: 12px; color: #666; line-height: 1.5; }
+  .mech-tag { display: inline-block; font-size: 10px; color: #185FA5; background: #E6F1FB; border-radius: 4px; padding: 1px 6px; margin-top: 6px; }
+
+  /* Progress bar */
+  .progress-item { margin-bottom: 10px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: #555; margin-bottom: 3px; }
+  .progress-bar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+
+  /* Search */
+  .search-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+  .search-bar input { flex: 1; padding: 7px 12px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 6px; font-size: 13px; outline: none; }
+  .search-bar input:focus { border-color: #378ADD; }
+  .filter-btn { padding: 6px 14px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 6px; background: #fff; cursor: pointer; font-size: 12px; }
+  .filter-btn.active { background: #378ADD; color: #fff; border-color: #378ADD; }
+
+  /* Ref list */
+  .ref-item { padding: 12px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+  .ref-item:last-child { border-bottom: none; }
+  .ref-authors { font-size: 12px; color: #888; }
+  .ref-title { font-size: 13px; font-weight: 500; color: #1a1a1a; margin: 2px 0; }
+  .ref-meta { font-size: 12px; color: #aaa; }
+  .ref-abstract { font-size: 12px; color: #555; margin-top: 4px; line-height: 1.5; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { width: 52px; min-width: 52px; }
+    .sidebar .nav-item span, .sidebar-title, .sidebar-sub, .nav-label { display: none; }
+    .main { padding: 16px 14px; }
+    .card-row { grid-template-columns: 1fr; }
+    .mech-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-title">马六甲海峡<br>国际共管监测</div>
+    <div class="sidebar-sub">知识库 v1.0</div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">主页</div>
+    <div class="nav-item active" onclick="showPage('overview')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="1" y="1" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="1" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="1" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+      </div>
+      <span>概览仪表盘</span>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">知识模块</div>
+    <div class="nav-item" onclick="showPage('geopolitics')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="6" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 1.5 Q9 4.5 7.5 7.5 Q6 4.5 7.5 1.5Z" stroke="currentColor" stroke-width="1" fill="none"/><path d="M1.5 7.5h12" stroke="currentColor" stroke-width="1.2"/></svg>
+      </div>
+      <span>地缘政治背景</span>
+    </div>
+    <div class="nav-item" onclick="showPage('governance')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 1L13 5v4l-5.5 4.5L2 9V5L7.5 1z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+      </div>
+      <span>共管机制</span>
+    </div>
+    <div class="nav-item" onclick="showPage('monitoring')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="3" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 1v2M7.5 12v2M1 7.5h2M12 7.5h2" stroke="currentColor" stroke-width="1.2"/></svg>
+      </div>
+      <span>监测与观测</span>
+    </div>
+    <div class="nav-item" onclick="showPage('incidents')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 2L13 12H2L7.5 2z" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M7.5 6v3" stroke="currentColor" stroke-width="1.2"/><circle cx="7.5" cy="10.5" r="0.6" fill="currentColor"/></svg>
+      </div>
+      <span>事件与案例库</span>
+    </div>
+    <div class="nav-item" onclick="showPage('research')">
+      <div class="nav-icon">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="2" y="1" width="11" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M5 5h5M5 8h5M5 11h3" stroke="currentColor" stroke-width="1.2"/></svg>
+      </div>
+      <span>研究报告文献</span>
+    </div>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<main class="main">
+
+<!-- ============== OVERVIEW ============== -->
+<div id="page-overview" class="page active">
+  <div class="page-header">
+    <div class="page-title">概览仪表盘</div>
+    <div class="page-desc">马六甲海峡国际共管监测综合态势 · 数据更新：2026年5月</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">年通过船只</div>
+      <div class="stat-value">94,000+</div>
+      <div class="stat-change neutral">占全球贸易 ~25%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">年石油运输量</div>
+      <div class="stat-value">1.5万亿</div>
+      <div class="stat-change neutral">桶 / 年（估计）</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">本年度海盗事件</div>
+      <div class="stat-value">18</div>
+      <div class="stat-change down">↓ 较去年 -22%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">共管协议数量</div>
+      <div class="stat-value">7</div>
+      <div class="stat-change neutral">三国核心 + 4项双边</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">活跃监测站点</div>
+      <div class="stat-value">43</div>
+      <div class="stat-change up">↑ 新增 3 个站点</div>
+    </div>
+  </div>
+
+  <div class="card-row">
+    <div class="card">
+      <div class="card-title">近年海盗/武装抢劫事件趋势</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="incidentChart" role="img" aria-label="马六甲海峡历年事件数折线图">事件趋势图</canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">船只类型分布（通过量）</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="vesselChart" role="img" aria-label="船只类型饼图">船只分布图</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">最新动态</div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot tl-dot-red"></div>
+        <div class="tl-content">
+          <div class="tl-date">2026-04-12</div>
+          <div class="tl-title">一艘油轮在菲利浦海峡附近遭遇武装接触</div>
+          <div class="tl-text">马来西亚海事执法机构与印度尼西亚海岸警卫队联合处置，事件已控制。</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot tl-dot-blue"></div>
+        <div class="tl-content">
+          <div class="tl-date">2026-03-28</div>
+          <div class="tl-title">第29届马六甲海峡理事会会议召开</div>
+          <div class="tl-text">三国（马来西亚、新加坡、印度尼西亚）讨论航道维护基金扩充及数字AIS升级方案。</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot tl-dot-green"></div>
+        <div class="tl-content">
+          <div class="tl-date">2026-03-05</div>
+          <div class="tl-title">新增3个自动识别系统（AIS）基站投入使用</div>
+          <div class="tl-text">覆盖马六甲海峡北段盲区，实时追踪精度提升至200米级别。</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot tl-dot-amber"></div>
+        <div class="tl-content">
+          <div class="tl-date">2026-02-17</div>
+          <div class="tl-title">IMO发布最新航道疏浚方案评估报告</div>
+          <div class="tl-text">报告建议加快菲利浦海峡与新加坡海峡衔接段的疏浚工程，确保VLCC通行安全。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-row">
+    <div class="card">
+      <div class="card-title">沿岸国参与度评估</div>
+      <div class="progress-item"><div class="progress-label"><span>马来西亚</span><span>82%</span></div><div class="progress-bar"><div class="progress-fill" style="width:82%;background:#378ADD"></div></div></div>
+      <div class="progress-item"><div class="progress-label"><span>新加坡</span><span>95%</span></div><div class="progress-bar"><div class="progress-fill" style="width:95%;background:#378ADD"></div></div></div>
+      <div class="progress-item"><div class="progress-label"><span>印度尼西亚</span><span>74%</span></div><div class="progress-bar"><div class="progress-fill" style="width:74%;background:#378ADD"></div></div></div>
+      <div class="progress-item"><div class="progress-label"><span>日本（用户国）</span><span>68%</span></div><div class="progress-bar"><div class="progress-fill" style="width:68%;background:#EF9F27"></div></div></div>
+      <div class="progress-item"><div class="progress-label"><span>中国（用户国）</span><span>55%</span></div><div class="progress-bar"><div class="progress-fill" style="width:55%;background:#EF9F27"></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">主要风险类型占比</div>
+      <div class="chart-wrap" style="height:180px">
+        <canvas id="riskChart" role="img" aria-label="风险类型柱状图">风险图</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== GEOPOLITICS ============== -->
+<div id="page-geopolitics" class="page">
+  <div class="page-header">
+    <div class="page-title">地缘政治背景</div>
+    <div class="page-desc">马六甲海峡的战略价值、利益相关方及法律框架</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">战略价值</div><div class="stat-value">全球第1</div><div class="stat-change neutral">最繁忙商业航道</div></div>
+    <div class="stat-card"><div class="stat-label">沿岸主权国</div><div class="stat-value">3</div><div class="stat-change neutral">马·新·印</div></div>
+    <div class="stat-card"><div class="stat-label">主要用户国</div><div class="stat-value">20+</div><div class="stat-change neutral">涉及国际法谈判</div></div>
+    <div class="stat-card"><div class="stat-label">适用核心法规</div><div class="stat-value">UNCLOS</div><div class="stat-change neutral">1982年第三次海洋法公约</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">战略利益相关方矩阵</div>
+    <table>
+      <thead><tr><th>主体</th><th>类型</th><th>核心利益</th><th>立场倾向</th><th>影响力</th></tr></thead>
+      <tbody>
+        <tr><td>马来西亚</td><td><span class="badge badge-blue">沿岸国</span></td><td>主权主张 · 渔业资源 · 航道收益</td><td>共管但强调主权</td><td>高</td></tr>
+        <tr><td>新加坡</td><td><span class="badge badge-blue">沿岸国</span></td><td>港口竞争力 · 贸易通道 · 安全稳定</td><td>多边合作积极</td><td>极高</td></tr>
+        <tr><td>印度尼西亚</td><td><span class="badge badge-blue">沿岸国</span></td><td>岛屿安全 · 非法捕鱼管控 · 主权</td><td>防范过度国际化</td><td>高</td></tr>
+        <tr><td>中国</td><td><span class="badge badge-amber">用户国</span></td><td>能源供应线 · 贸易通道 · 战略影响力</td><td>倡导多边参与</td><td>高</td></tr>
+        <tr><td>日本</td><td><span class="badge badge-amber">用户国</span></td><td>能源进口安全（90%经此）· 海上安全</td><td>资金支持共管</td><td>中高</td></tr>
+        <tr><td>美国</td><td><span class="badge badge-amber">用户国/域外</span></td><td>军事通行自由 · 战略威慑 · 同盟网络</td><td>强调航行自由</td><td>高</td></tr>
+        <tr><td>印度</td><td><span class="badge badge-amber">用户国</span></td><td>贸易通道 · 印度洋战略延伸</td><td>加强参与倾向</td><td>中</td></tr>
+        <tr><td>IMO</td><td><span class="badge badge-gray">国际组织</span></td><td>航运安全 · 环境标准 · 航道制度化</td><td>技术规范推动</td><td>中高</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-row">
+    <div class="card">
+      <div class="card-title">法律框架层级</div>
+      <div class="mech-grid" style="grid-template-columns:1fr">
+        <div class="mech-item"><div class="mech-name">UNCLOS（1982）</div><div class="mech-desc">第三次联合国海洋法公约，确立过境通行制度（Transit Passage），为马六甲海峡国际通行的基础法律框架。</div><div class="mech-tag">核心法律基础</div></div>
+        <div class="mech-item"><div class="mech-name">1971年三国共同声明</div><div class="mech-desc">马来西亚、印度尼西亚、新加坡发表共同声明，确认海峡为国际航行的重要通道，并强调沿岸国主权责任。</div><div class="mech-tag">区域宣言</div></div>
+        <div class="mech-item"><div class="mech-name">马六甲海峡合作机制（2007）</div><div class="mech-desc">设立合作机制，纳入用户国和航运业参与，建立项目基金支持航道安全与维护。</div><div class="mech-tag">多边合作框架</div></div>
+        <div class="mech-item"><div class="mech-name">SOLAS / MARPOL</div><div class="mech-desc">船舶安全（SOLAS）和防止船舶污染（MARPOL）公约，规范通过海峡船舶的技术和环境标准。</div><div class="mech-tag">IMO技术规范</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">历史争议节点</div>
+      <div class="timeline">
+        <div class="tl-item"><div class="tl-dot tl-dot-red"></div><div class="tl-content"><div class="tl-date">1971</div><div class="tl-title">三国主权声明</div><div class="tl-text">拒绝承认马六甲海峡为"国际水道"，强调沿岸国权利。</div></div></div>
+        <div class="tl-item"><div class="tl-dot tl-dot-amber"></div><div class="tl-content"><div class="tl-date">1982</div><div class="tl-title">UNCLOS通过</div><div class="tl-text">确立"过境通行权"，平衡主权与国际航行自由之争。</div></div></div>
+        <div class="tl-item"><div class="tl-dot tl-dot-blue"></div><div class="tl-content"><div class="tl-date">2004</div><div class="tl-title">ReCAAP成立</div><div class="tl-text">地区合作协定打击亚洲海盗，推动信息共享机制建立。</div></div></div>
+        <div class="tl-item"><div class="tl-dot tl-dot-green"></div><div class="tl-content"><div class="tl-date">2007</div><div class="tl-title">合作机制正式化</div><div class="tl-text">吉隆坡会议确立用户国参与框架，日本首批捐款。</div></div></div>
+        <div class="tl-item"><div class="tl-dot tl-dot-blue"></div><div class="tl-content"><div class="tl-date">2021</div><div class="tl-title">数字化监测倡议</div><div class="tl-text">新加坡提出卫星AIS集成方案，获三国原则支持。</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== GOVERNANCE ============== -->
+<div id="page-governance" class="page">
+  <div class="page-header">
+    <div class="page-title">共管机制</div>
+    <div class="page-desc">三国核心架构、多边协议与合作项目</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">联合巡逻频次</div><div class="stat-value">双月</div><div class="stat-change neutral">马·新·印三国轮值</div></div>
+    <div class="stat-card"><div class="stat-label">合作机制项目基金</div><div class="stat-value">$3,200万</div><div class="stat-change neutral">截至2025年累计捐款</div></div>
+    <div class="stat-card"><div class="stat-label">成员/观察员</div><div class="stat-value">3+17</div><div class="stat-change neutral">沿岸国+用户国/组织</div></div>
+    <div class="stat-card"><div class="stat-label">在役联合巡逻舰</div><div class="stat-value">12</div><div class="stat-change neutral">三国分摊</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">核心共管机制一览</div>
+    <div class="mech-grid">
+      <div class="mech-item">
+        <div class="mech-name">马六甲海峡巡逻联合协调委员会（MCCC）</div>
+        <div class="mech-desc">三国海军/海警每两月联合协调，统一巡逻路线、信息共享和事件响应程序。</div>
+        <div class="mech-tag">1971年设立</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">眼镜蛇巡逻（Malacca Strait Patrol）</div>
+        <div class="mech-desc">包含海上巡逻、空中巡逻和情报交流三个分支，后泰国2008年加入成为观察员。</div>
+        <div class="mech-tag">2004年启动</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">马六甲海峡合作机制（CM）</div>
+        <div class="mech-desc">引入用户国和航运业资金，设立航行安全、环境保护、航道测量三类项目。</div>
+        <div class="mech-tag">2007年建立</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">ReCAAP信息共享中心</div>
+        <div class="mech-desc">20个成员国实时共享亚洲海盗情报，马六甲区域为重点报告范围。</div>
+        <div class="mech-tag">总部：新加坡</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">航运基金援助机制</div>
+        <div class="mech-desc">日本、韩国、中国等用户国向"马六甲海峡合作机制基金"捐款，支持航道维护和安全设施。</div>
+        <div class="mech-tag">项目制捐款</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">三国联合水文调查</div>
+        <div class="mech-desc">定期开展海峡水深测量，更新海图，识别浅滩和新生沙洲，保障通航安全。</div>
+        <div class="mech-tag">技术合作</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">合作机制项目分类</div>
+    <table>
+      <thead><tr><th>项目类别</th><th>具体项目</th><th>主要出资方</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>航行安全</td><td>导航辅助设备维护（灯塔/浮标）</td><td>日本、新加坡</td><td><span class="badge badge-green">进行中</span></td></tr>
+        <tr><td>航行安全</td><td>船只报告系统STRAITREP升级</td><td>三国共同</td><td><span class="badge badge-green">进行中</span></td></tr>
+        <tr><td>环境保护</td><td>海峡石油污染应急响应预备</td><td>IMO / 三国</td><td><span class="badge badge-green">进行中</span></td></tr>
+        <tr><td>环境保护</td><td>红树林生态监测试点</td><td>马来西亚主导</td><td><span class="badge badge-blue">规划中</span></td></tr>
+        <tr><td>航道维护</td><td>One Fathom Bank航道疏浚</td><td>马来西亚</td><td><span class="badge badge-amber">待议</span></td></tr>
+        <tr><td>能力建设</td><td>海事执法人员培训项目</td><td>日本、韩国</td><td><span class="badge badge-green">进行中</span></td></tr>
+        <tr><td>数字监测</td><td>卫星AIS整合平台</td><td>新加坡主导</td><td><span class="badge badge-blue">规划中</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ============== MONITORING ============== -->
+<div id="page-monitoring" class="page">
+  <div class="page-header">
+    <div class="page-title">监测与观测系统</div>
+    <div class="page-desc">AIS追踪、卫星监测、环境站点与数据来源体系</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">AIS基站数量</div><div class="stat-value">43</div><div class="stat-change up">↑ 新增3站</div></div>
+    <div class="stat-card"><div class="stat-label">实时追踪船只数</div><div class="stat-value">1,200+</div><div class="stat-change neutral">日均通过量</div></div>
+    <div class="stat-card"><div class="stat-label">卫星覆盖频次</div><div class="stat-value">6h/次</div><div class="stat-change neutral">SAR卫星重访周期</div></div>
+    <div class="stat-card"><div class="stat-label">环境监测站</div><div class="stat-value">18</div><div class="stat-change neutral">水质·气象·生态</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">监测系统体系架构</div>
+    <div class="mech-grid">
+      <div class="mech-item">
+        <div class="mech-name">自动识别系统（AIS）</div>
+        <div class="mech-desc">沿岸AIS基站网络实时接收船舶身份、位置、航速、航向数据，通过STRAITREP系统整合上报，覆盖300吨以上所有商船。</div>
+        <div class="mech-tag">实时 · 全天候</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">卫星遥感监测</div>
+        <div class="mech-desc">结合SAR合成孔径雷达卫星与光学卫星，识别无AIS信号船只、溢油事件、非法捕鱼活动及海岸线变化。</div>
+        <div class="mech-tag">SAR + 光学双源</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">沿岸雷达站网络</div>
+        <div class="mech-desc">三国各自部署VTS（船舶交通服务）雷达，覆盖本国领海范围，通过双边数据共享实现态势感知统一。</div>
+        <div class="mech-tag">VTS雷达系统</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">无人机/无人艇巡逻</div>
+        <div class="mech-desc">新加坡海事及港务管理局（MPA）试点部署无人机系统，用于港口外围和海峡东段快速响应巡逻。</div>
+        <div class="mech-tag">试点阶段</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">海洋环境监测网络</div>
+        <div class="mech-desc">布设水质浮标、气象站和生态调查站，监测水温、盐度、溶解氧、水下噪声和珊瑚礁/红树林健康状态。</div>
+        <div class="mech-tag">环境合规</div>
+      </div>
+      <div class="mech-item">
+        <div class="mech-name">情报信息共享平台</div>
+        <div class="mech-desc">ReCAAP ISC（新加坡）、MSSIS（美国主导）和区域海事信息融合中心（IMIFC）提供多源情报整合服务。</div>
+        <div class="mech-tag">多源融合</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-row">
+    <div class="card">
+      <div class="card-title">主要数据来源</div>
+      <table>
+        <thead><tr><th>数据源</th><th>类型</th><th>更新频率</th><th>开放程度</th></tr></thead>
+        <tbody>
+          <tr><td>MarineTraffic</td><td>AIS聚合</td><td>实时</td><td><span class="badge badge-green">公开</span></td></tr>
+          <tr><td>ReCAAP ISC报告</td><td>事件情报</td><td>季度/年度</td><td><span class="badge badge-green">公开</span></td></tr>
+          <tr><td>IMO全球综合海运信息系统</td><td>航运统计</td><td>月度</td><td><span class="badge badge-green">公开</span></td></tr>
+          <tr><td>美国EIA报告</td><td>能源/贸易流</td><td>年度</td><td><span class="badge badge-green">公开</span></td></tr>
+          <tr><td>三国VTS数据</td><td>雷达/AIS</td><td>实时</td><td><span class="badge badge-red">受限</span></td></tr>
+          <tr><td>卫星SAR图像（商业）</td><td>遥感</td><td>6小时</td><td><span class="badge badge-amber">付费</span></td></tr>
+          <tr><td>MSSIS/海军情报</td><td>军事态势</td><td>实时</td><td><span class="badge badge-red">受限</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">月度通过船只量趋势</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="vesselTrendChart" role="img" aria-label="月度船只通过量折线图">船只趋势图</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== INCIDENTS ============== -->
+<div id="page-incidents" class="page">
+  <div class="page-header">
+    <div class="page-title">事件与案例库</div>
+    <div class="page-desc">历史海盗事件、船舶事故、环境污染及军事摩擦记录</div>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="incidentSearch" placeholder="搜索事件关键词（如：油轮、武装、碰撞）..." oninput="filterIncidents()">
+    <button class="filter-btn active" onclick="setFilter('all',this)">全部</button>
+    <button class="filter-btn" onclick="setFilter('piracy',this)">海盗</button>
+    <button class="filter-btn" onclick="setFilter('accident',this)">事故</button>
+    <button class="filter-btn" onclick="setFilter('environment',this)">环境</button>
+    <button class="filter-btn" onclick="setFilter('military',this)">军事</button>
+  </div>
+
+  <div class="card">
+    <div id="incidentTable">
+      <table>
+        <thead><tr><th>日期</th><th>事件类型</th><th>地点</th><th>涉及方</th><th>描述</th><th>处置状态</th></tr></thead>
+        <tbody id="incidentBody">
+          <tr data-type="piracy"><td>2026-04-12</td><td><span class="badge badge-red">海盗</span></td><td>菲利浦海峡</td><td>不明武装人员 / 油轮</td><td>武装人员试图登船，马印海警联合处置</td><td><span class="badge badge-green">已处置</span></td></tr>
+          <tr data-type="accident"><td>2025-11-08</td><td><span class="badge badge-amber">事故</span></td><td>新加坡海峡东段</td><td>集装箱船 / 散货船</td><td>能见度不足导致碰撞，无人员伤亡，轻微溢油</td><td><span class="badge badge-green">已处置</span></td></tr>
+          <tr data-type="environment"><td>2025-08-23</td><td><span class="badge badge-blue">环境</span></td><td>马六甲附近海域</td><td>老旧油轮（不明旗帜）</td><td>疑似洗舱排污，马来西亚海事局立案调查</td><td><span class="badge badge-amber">调查中</span></td></tr>
+          <tr data-type="piracy"><td>2025-06-14</td><td><span class="badge badge-red">海盗</span></td><td>苏门答腊东海岸</td><td>渔船 / 武装团伙</td><td>渔船遭抢劫，船员被短暂劫持，印尼海军介入</td><td><span class="badge badge-green">已处置</span></td></tr>
+          <tr data-type="military"><td>2025-04-02</td><td><span class="badge badge-gray">军事</span></td><td>海峡北段</td><td>域外国家军舰 / 马来西亚海军</td><td>未通报通过引发外交照会，后经解释以正常过境通行处理</td><td><span class="badge badge-green">外交解决</span></td></tr>
+          <tr data-type="accident"><td>2025-01-19</td><td><span class="badge badge-amber">事故</span></td><td>One Fathom Bank</td><td>VLCC超大型油轮</td><td>搁浅事件，临时封闭航道4小时，影响48艘船只</td><td><span class="badge badge-green">已处置</span></td></tr>
+          <tr data-type="environment"><td>2024-09-30</td><td><span class="badge badge-blue">环境</span></td><td>马六甲海峡中段</td><td>化工品船</td><td>化学品泄漏污染约12公里海域，三国联合应急响应</td><td><span class="badge badge-green">已处置</span></td></tr>
+          <tr data-type="piracy"><td>2024-07-05</td><td><span class="badge badge-red">海盗</span></td><td>巴东巴兰附近</td><td>集装箱船 / 武装小艇</td><td>船员遭威胁，部分货物被盗，报告至ReCAAP</td><td><span class="badge badge-green">已记录</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card-row">
+    <div class="card">
+      <div class="card-title">近5年事件类型分布</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="incidentTypeChart" role="img" aria-label="事件类型分布图">类型图</canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">事件处置率统计</div>
+      <div style="margin-top:8px">
+        <div class="progress-item"><div class="progress-label"><span>已完全处置</span><span>72%</span></div><div class="progress-bar"><div class="progress-fill" style="width:72%;background:#639922"></div></div></div>
+        <div class="progress-item"><div class="progress-label"><span>外交/法律解决</span><span>15%</span></div><div class="progress-bar"><div class="progress-fill" style="width:15%;background:#378ADD"></div></div></div>
+        <div class="progress-item"><div class="progress-label"><span>调查中</span><span>9%</span></div><div class="progress-bar"><div class="progress-fill" style="width:9%;background:#EF9F27"></div></div></div>
+        <div class="progress-item"><div class="progress-label"><span>未解决</span><span>4%</span></div><div class="progress-bar"><div class="progress-fill" style="width:4%;background:#E24B4A"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== RESEARCH ============== -->
+<div id="page-research" class="page">
+  <div class="page-header">
+    <div class="page-title">研究报告与文献</div>
+    <div class="page-desc">学术论文、政府报告、智库分析整合索引</div>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="researchSearch" placeholder="搜索文献（作者、关键词、机构）..." oninput="filterResearch()">
+    <button class="filter-btn active" onclick="setResearchFilter('all',this)">全部</button>
+    <button class="filter-btn" onclick="setResearchFilter('academic',this)">学术</button>
+    <button class="filter-btn" onclick="setResearchFilter('government',this)">政府</button>
+    <button class="filter-btn" onclick="setResearchFilter('thinktank',this)">智库</button>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">收录文献总数</div><div class="stat-value">248</div><div class="stat-change neutral">持续更新中</div></div>
+    <div class="stat-card"><div class="stat-label">学术论文</div><div class="stat-value">143</div><div class="stat-change neutral">同行评审</div></div>
+    <div class="stat-card"><div class="stat-label">政府/官方报告</div><div class="stat-value">67</div><div class="stat-change neutral">IMO、三国发布</div></div>
+    <div class="stat-card"><div class="stat-label">智库分析</div><div class="stat-value">38</div><div class="stat-change neutral">IISS、ISEAS等</div></div>
+  </div>
+
+  <div class="card">
+    <div id="refList">
+      <div class="ref-item" data-type="academic">
+        <div class="ref-authors">Ho, J. H. (2009)</div>
+        <div class="ref-title">The Security of Sea Lanes in Southeast Asia</div>
+        <div class="ref-meta">Asian Survey, 49(4), 545–569 · 学术论文</div>
+        <div class="ref-abstract">分析马六甲、龙目等东南亚关键海峡的航线安全挑战，重点探讨非传统安全威胁与三国合作机制的有效性。</div>
+      </div>
+      <div class="ref-item" data-type="government">
+        <div class="ref-authors">IMO（国际海事组织）(2023)</div>
+        <div class="ref-title">Report on the Safety of Navigation in the Straits of Malacca and Singapore</div>
+        <div class="ref-meta">MSC-FAL.1/Circ.3/Rev.2 · 官方报告</div>
+        <div class="ref-abstract">对海峡航行安全制度、联合巡逻机制运行效果及导航辅助设施状况的最新官方评估。</div>
+      </div>
+      <div class="ref-item" data-type="thinktank">
+        <div class="ref-authors">Graham, E. (2006)</div>
+        <div class="ref-title">Cooperative Mechanisms in the Strait of Malacca</div>
+        <div class="ref-meta">IISS Strategic Comments, 12(7) · 智库</div>
+        <div class="ref-abstract">评估2004-2006年海峡巡逻合作机制的建立过程，分析用户国参与的动机、障碍与前景。</div>
+      </div>
+      <div class="ref-item" data-type="academic">
+        <div class="ref-authors">Bateman, S., & Ho, J. (Eds.) (2010)</div>
+        <div class="ref-title">Southeast Asia and the Rise of Chinese and Indian Naval Power</div>
+        <div class="ref-meta">Routledge · 学术专著</div>
+        <div class="ref-abstract">探讨中印海军力量崛起对马六甲海峡地区战略平衡的影响，涵盖海上安全合作与大国博弈两个维度。</div>
+      </div>
+      <div class="ref-item" data-type="thinktank">
+        <div class="ref-authors">ISEAS-Yusof Ishak Institute (2024)</div>
+        <div class="ref-title">Malacca Strait Security: Emerging Challenges 2020-2024</div>
+        <div class="ref-meta">ISEAS Perspective No. 2024/12 · 智库报告</div>
+        <div class="ref-abstract">梳理2020-2024年间马六甲海峡面临的新型安全挑战，包括无人系统威胁、气候变化对航道的影响和数字化监控的政策含义。</div>
+      </div>
+      <div class="ref-item" data-type="government">
+        <div class="ref-authors">ReCAAP信息共享中心 (2025)</div>
+        <div class="ref-title">ReCAAP ISC 2024 Annual Report: Piracy and Sea Robbery in Asia</div>
+        <div class="ref-meta">官方年度报告 · 新加坡</div>
+        <div class="ref-abstract">2024年全年亚洲海盗和海上抢劫事件统计，含马六甲海峡分区数据、犯罪手法分析及建议措施。</div>
+      </div>
+      <div class="ref-item" data-type="academic">
+        <div class="ref-authors">Chalk, P. (2008)</div>
+        <div class="ref-title">The Maritime Dimension of International Security</div>
+        <div class="ref-meta">RAND Corporation · 学术报告</div>
+        <div class="ref-abstract">系统分析国际海上安全的多维威胁，马六甲海峡作为重点案例研究对象，探讨多边合作机制设计。</div>
+      </div>
+      <div class="ref-item" data-type="thinktank">
+        <div class="ref-authors">CSIS Asia Maritime Transparency Initiative (2025)</div>
+        <div class="ref-title">Malacca Strait Monitor: Strategic Competition and Sea Lane Security</div>
+        <div class="ref-meta">CSIS AMTI · 智库在线报告</div>
+        <div class="ref-abstract">实时追踪马六甲海峡大国战略竞争动态，重点关注美中印势力存在及对沿岸国政策选择的影响。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+var currentIncidentFilter = 'all';
+var currentResearchFilter = 'all';
+
+function setFilter(type, btn) {
+  currentIncidentFilter = type;
+  document.querySelectorAll('.search-bar .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterIncidents();
+}
+function setResearchFilter(type, btn) {
+  currentResearchFilter = type;
+  btn.closest('.search-bar').querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterResearch();
+}
+function filterIncidents() {
+  var q = document.getElementById('incidentSearch').value.toLowerCase();
+  document.querySelectorAll('#incidentBody tr').forEach(function(row) {
+    var matchType = currentIncidentFilter === 'all' || row.dataset.type === currentIncidentFilter;
+    var matchText = !q || row.textContent.toLowerCase().includes(q);
+    row.style.display = (matchType && matchText) ? '' : 'none';
+  });
+}
+function filterResearch() {
+  var q = document.getElementById('researchSearch').value.toLowerCase();
+  document.querySelectorAll('#refList .ref-item').forEach(function(item) {
+    var matchType = currentResearchFilter === 'all' || item.dataset.type === currentResearchFilter;
+    var matchText = !q || item.textContent.toLowerCase().includes(q);
+    item.style.display = (matchType && matchText) ? '' : 'none';
+  });
+}
+
+window.addEventListener('load', function() {
+  new Chart(document.getElementById('incidentChart'), {
+    type: 'line',
+    data: {
+      labels: ['2018','2019','2020','2021','2022','2023','2024','2025','2026*'],
+      datasets: [{
+        label: '事件数',
+        data: [24,21,26,20,19,22,25,23,18],
+        borderColor: '#E24B4A',
+        backgroundColor: 'rgba(226,75,74,0.08)',
+        tension: 0.3,
+        fill: true,
+        pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { beginAtZero: true, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('vesselChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['油轮/化工船','集装箱船','散货船','LNG船','其他'],
+      datasets: [{
+        data: [34, 28, 18, 12, 8],
+        backgroundColor: ['#378ADD','#639922','#EF9F27','#534AB7','#888780'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { font: { size: 11 }, boxWidth: 12 } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('riskChart'), {
+    type: 'bar',
+    data: {
+      labels: ['海盗/抢劫','船舶碰撞','溢油污染','非法越境','军事摩擦'],
+      datasets: [{
+        label: '风险评分',
+        data: [68, 55, 42, 38, 25],
+        backgroundColor: ['#E24B4A','#EF9F27','#378ADD','#639922','#888780'],
+        borderWidth: 0,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, max: 100, ticks: { font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('vesselTrendChart'), {
+    type: 'line',
+    data: {
+      labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+      datasets: [{
+        label: '2025年',
+        data: [7200,6800,7600,7900,7400,8100,8300,8200,7700,8000,7500,7100],
+        borderColor: '#378ADD',
+        backgroundColor: 'rgba(55,138,221,0.08)',
+        tension: 0.3,
+        fill: true,
+        pointRadius: 2
+      },{
+        label: '2026年',
+        data: [7500,7100,7800,8000,null,null,null,null,null,null,null,null],
+        borderColor: '#EF9F27',
+        backgroundColor: 'rgba(239,159,39,0.06)',
+        tension: 0.3,
+        fill: true,
+        borderDash: [4,3],
+        pointRadius: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: { font: { size: 11 }, boxWidth: 12, padding: 8 }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { beginAtZero: false, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('incidentTypeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['2021','2022','2023','2024','2025'],
+      datasets: [
+        { label: '海盗', data: [9,8,10,11,9], backgroundColor: '#E24B4A', borderRadius: 3, borderWidth: 0 },
+        { label: '事故', data: [5,6,7,8,7], backgroundColor: '#EF9F27', borderRadius: 3, borderWidth: 0 },
+        { label: '环境', data: [3,3,4,4,5], backgroundColor: '#378ADD', borderRadius: 3, borderWidth: 0 },
+        { label: '军事', data: [3,2,1,2,2], backgroundColor: '#888780', borderRadius: 3, borderWidth: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 10, padding: 8 } }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { stacked: true, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
